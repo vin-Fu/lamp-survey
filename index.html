@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>燈號感性問卷工作台</title>
+<meta name="claude:search" content="A survey workbench for rating animated LED indicator lights on semantic differential word pairs. Participants watch each light play on a dark stage and pick a point on seven-point scales; the page then analyses which light features relate to which impressions, with main-effect charts, a correlation heatmap and holdout checks. Also called a kansei engineering questionnaire or SD-scale rating tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* VOICE: calm lab instrument, clinical and exact
+   IDEA: a photometry test bench — dark viewing booth + measurement sheet
+   PICTURE: the lamp itself, glowing on a black stage; heatmaps as the result
+   COLOUR and TYPE: steel and ink, black stage, one alarm red for status; Noto Sans TC + JetBrains Mono numbers
+   LAYOUT: tabs on top; survey = stage over scale rows; analysis = finding first, then tables and small multiples */
+:root{color-scheme:light dark;--bg:light-dark(#e9edf0,#16191c);--panel:light-dark(#ffffff,#1f2428);--ink:light-dark(#14181b,#eef1f3);--mut:light-dark(#5b656d,#9aa5ad);--line:light-dark(#d2d8dd,#323a40);--acc:#e8251a;--stage:#08090a;--pos:light-dark(#c25a1c,#f0995a);--neg:light-dark(#2f63b0,#7aa7ee)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.15;margin:0;text-wrap:balance}
+.num,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,label:focus-within{outline:3px solid var(--pos);outline-offset:2px}
+input[type=text],input[type=number],select,textarea{min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:clamp(16px,2.5vw,28px)}
+.mut{color:var(--mut)}.small{font-size:14px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}th{font-size:14px;color:var(--mut);font-weight:500}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{border-bottom:1px solid var(--line);background:var(--panel)}
+header .wrap{display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding-block:14px}
+header h1{font-size:22px;font-weight:900;margin-inline-end:auto}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav a{display:flex;align-items:center;min-height:44px;padding:0 16px;border-radius:10px;color:var(--ink);text-decoration:none;font-weight:500}
+nav a[aria-current=page]{background:var(--ink);color:var(--bg)}
+#dbstate{font-size:14px;display:flex;align-items:center;gap:8px}
+#dbstate i{width:9px;height:9px;border-radius:50%;background:var(--mut);display:inline-block}
+#dbstate.ok i{background:#2fb36b}#dbstate.bad i{background:var(--acc)}
+</style>
+<header><div class="wrap">
+<h1>燈號感性問卷工作台</h1>
+<nav aria-label="頁面">
+<a href="#survey" data-v="survey">受測</a>
+<a href="#data" data-v="data">資料</a>
+<a href="#analysis" data-v="analysis">分析</a>
+</nav>
+<div id="dbstate" role="status"><i></i><span>連線中…</span></div>
+</div></header>
+
+<!-- ===== SURVEY ===== -->
+<style>
+.view{display:none;padding-block:28px 64px}.view.on{display:block}
+#intro{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:24px;align-items:start}
+.welcome .lead{font-size:clamp(18px,2vw,22px);line-height:1.8;margin:0}
+#howto{display:none;max-width:860px;margin:0 auto}#howto.on{display:block}
+#howto h2{font-size:clamp(28px,4vw,40px);font-weight:900;margin-bottom:14px}#howto h3{font-size:18px;margin:22px 0 10px}#howto p{font-size:17px;line-height:1.8}
+.notes{padding-left:1.2em;line-height:1.9;font-size:17px;margin:0}
+.sd.ex{background:var(--bg);border-radius:14px;padding:14px}
+#intro h2{font-size:clamp(28px,4vw,44px);font-weight:900;margin-bottom:14px}
+.words{display:grid;gap:6px;margin:18px 0 0;padding:0;list-style:none}
+.words li{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;padding:10px 14px;border-radius:10px;background:var(--bg)}
+.words li span:last-child{text-align:right}
+.words em{font-style:normal;color:var(--mut);font-size:13px}
+.f{display:grid;gap:6px;margin-bottom:16px}.f label{font-weight:500}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px}
+.chk input{width:22px;height:22px}
+#run{display:none}
+#run.on{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:36px;align-items:center;min-height:calc(100vh - 140px)}
+.ans{display:flex;flex-direction:column}
+.ans #scales{margin-top:0}
+@media(max-width:1000px){#run.on{display:block;min-height:0}#v-survey:has(#run.on){padding-top:0}#run .stage{position:sticky;top:0;z-index:3;height:38vh;min-height:220px;border-radius:0 0 20px 20px;margin:0 calc(-1*max(4vw,16px))}.ans{padding-top:8px}}
+.stage{position:relative;background:var(--stage);border-radius:20px;height:min(72vh,620px);display:grid;place-items:center;overflow:hidden}
+#lamp{border-radius:50%}
+.stage .tag{position:absolute;left:18px;top:14px;color:#9aa5ad;font-size:14px}
+.stage .bar{position:absolute;left:0;bottom:0;height:5px;background:#3a4248;width:100%}
+.stage .bar b{display:block;height:100%;width:0;background:#e9edf0}
+.stage .hint{position:absolute;right:18px;top:14px;color:#9aa5ad;font-size:14px}
+#scales{display:grid;gap:30px;margin-top:28px;justify-content:center}
+.sd{display:grid;grid-template-columns:5.5em auto 5.5em;gap:20px;align-items:center;justify-content:center}
+.sd .l{text-align:right;font-weight:700;font-size:20px}.sd .r{font-weight:700;font-size:20px}
+.sd em{display:block;font-style:normal;font-weight:400;font-size:13px;color:var(--mut)}
+.pts{position:relative;display:grid;grid-template-columns:repeat(7,44px);gap:16px;justify-items:center;align-items:center}
+.pts::before{content:"";position:absolute;left:22px;right:22px;top:50%;height:2px;margin-top:-1px;background:#9aa5ad;opacity:.3}
+.pts label,.pts .pt{position:relative;display:block;width:44px;height:44px;border-radius:50%;border:2px solid #9aa5ad;cursor:pointer}
+.pts .pt{width:36px;height:36px;cursor:default}
+.pts input{position:absolute;opacity:0;pointer-events:none}
+.d0{background:#ffffff}.d1{background:#d3dbe2}.d2{background:#93a3b1}.d3{background:#4f6273}
+.pts label:has(input:checked),.pts .pt.on{box-shadow:0 0 0 4px var(--pos);border-color:var(--ink)}
+.pts label:has(input:checked)::after,.pts .pt.on::after{content:"";position:absolute;inset:30%;border-radius:50%;background:var(--pos)}
+.pts label:hover{transform:scale(1.06)}
+fieldset{border:0;margin:0;padding:0;min-width:0}fieldset:disabled .pts label{cursor:not-allowed;opacity:.45}
+.runbar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:20px}
+.runbar .sp{margin-inline-start:auto}
+@media(max-width:760px){#intro{grid-template-columns:1fr}.sd{grid-template-columns:1fr 1fr;gap:10px}.sd .l{text-align:left}.sd .r{text-align:right}.sd .pts{grid-column:1/-1;grid-row:2;justify-self:center}}
+@media(max-width:420px){.pts{grid-template-columns:repeat(7,38px);gap:6px}.pts label{width:38px;height:38px}.pts .pt{width:32px;height:32px}.pts::before{left:19px;right:19px}}
+#done{display:none;text-align:center;padding:60px 16px}#done.on{display:block}
+#done h2{font-size:40px;font-weight:900;margin-bottom:10px}
+</style>
+<main>
+<section class="view" id="v-survey"><div class="wrap">
+<div id="intro">
+<div class="card welcome">
+<h2>歡迎參與</h2>
+<p class="lead">本研究探討色彩與燈光變化對視覺及心理感受的影響，問卷採匿名方式，資料僅供學術研究，請依真實感受填答，感謝您的參與。</p>
+</div>
+<form class="card" id="startf">
+<div class="f"><label for="pid">受測編號（系統自動產生）</label><div class="row"><input type="text" id="pid" readonly class="mono" style="flex:1;font-size:20px;letter-spacing:.08em"><button type="button" id="newId">重新產生</button></div></div>
+<div class="f"><label for="age">年齡層（選填）</label><select id="age"><option value="">不填</option><option>19 歲以下</option><option>20–29</option><option>30–39</option><option>40–49</option><option>50–59</option><option>60 歲以上</option></select></div>
+<div class="f"><label for="sex">性別</label><select id="sex" required><option value="">請選擇</option><option>男</option><option>女</option><option>其他</option><option>不願透露</option></select></div>
+<div class="f"><label for="des">是否有設計相關背景（就學或工作）</label><select id="des" required><option value="">請選擇</option><option>有</option><option>無</option></select></div>
+<p class="small mut" id="resumeMsg"></p>
+<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="pri" type="submit">下一步：作答說明</button><button type="button" id="resumeBtn" hidden>繼續上次未完成</button></div>
+</form>
+</div>
+
+<div id="howto" class="card">
+<h2>作答說明</h2>
+<p>接下來會依序播放數顆電子產品的指示燈，每顆燈會持續閃爍一段時間。請在看完每顆燈之後，依照您的直覺感受，在下方每一組形容詞之間圈選最符合的位置。</p>
+<p>每一題的兩端是一組意思相反的形容詞，中間分成 7 格。愈靠近哪一端，代表您覺得這顆燈愈接近那個形容詞；正中間代表「兩者皆非」或「沒有特別感覺」。</p>
+<h3>範例</h3>
+<div class="sd ex" aria-label="範例：冷靜到急促，選右邊第 3 格"><div class="l">冷靜</div><div class="pts"><span class="pt d3"></span><span class="pt d2"></span><span class="pt d1"></span><span class="pt d0"></span><span class="pt d1 on"></span><span class="pt d2"></span><span class="pt d3"></span></div><div class="r">急促</div></div>
+<p>如果您覺得這顆燈「稍微急促」，就圈選右邊第 3 格。</p>
+<h3>請注意</h3>
+<ul class="notes"><li>答案沒有對錯，請依第一印象作答，不需要反覆思考。</li><li>請等燈播放完畢後再作答。</li><li>過程中若感到眼睛不適，可以隨時告知施測人員暫停或停止。</li></ul>
+<div class="row" style="margin-top:20px"><button type="button" id="backB">← 上一步</button><button type="button" class="pri" id="goB">我了解了，開始</button></div>
+</div>
+
+<div id="run">
+<div class="stage" id="stage"><span class="tag" id="prog"></span><div id="lamp"></div></div>
+<div class="ans">
+<fieldset id="scaleset"><div id="scales"></div></fieldset>
+<div class="runbar">
+<button type="button" id="prevB">← 上一顆</button>
+<span class="small mut" id="saveMsg" role="status"></span>
+<button type="button" class="pri sp" id="nextB" disabled>下一顆 →</button>
+</div>
+</div>
+</div>
+<div id="done" class="card"><h2>完成，謝謝！</h2><p class="mut" id="doneMsg"></p><div class="row" style="justify-content:center"><button type="button" class="pri" id="myDl">下載本次結果（CSV）</button><button type="button" id="myCopy">複製本次結果</button><button type="button" id="againB">下一位受測者</button></div><p class="small mut" id="myMsg" role="status"></p></div>
+</div></section>
+
+<!-- ===== DATA ===== -->
+<style>
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 18px}
+.kpi b{display:block;font:600 clamp(26px,3vw,34px)/1.1 "JetBrains Mono",monospace}
+.kpi span{color:var(--mut);font-size:14px}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;background:var(--bg);border:1px solid var(--line)}
+.pill.ok{border-color:#2fb36b}.pill.part{border-color:var(--acc);color:var(--acc)}
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:120px;border:2px dashed var(--line);border-radius:14px;cursor:pointer;margin:8px 0;text-align:center;padding:16px}.drop.over{border-color:var(--pos);background:var(--bg)}.drop input{position:absolute;opacity:0;width:1px;height:1px}
+textarea{width:100%;min-height:120px;font-family:"JetBrains Mono",monospace;font-size:13px}
+</style>
+<section class="view" id="v-data"><div class="wrap">
+<form class="card" id="lockf" style="max-width:420px;margin:40px auto"><h2 style="font-size:24px;margin-bottom:12px">資料頁需要密碼</h2><div class="f"><label for="pw">密碼</label><input type="password" id="pw" inputmode="numeric" autocomplete="off"></div><div class="row"><button class="pri" type="submit">進入</button><span class="small" id="pwMsg" role="status" style="color:var(--acc)"></span></div></form>
+<div id="dataBody" hidden>
+<div class="kpis" id="dkpi"></div>
+<div class="card">
+<div class="row" style="margin-bottom:12px"><h2 style="font-size:22px;margin-inline-end:auto">受測紀錄</h2>
+<button type="button" id="csvCopy">複製 CSV</button><button type="button" class="pri" id="csvDl">下載 CSV</button></div>
+<div class="scroll"><table class="stack"><thead><tr><th>代號</th><th>年齡層</th><th>性別</th><th>設計背景</th><th>開始時間</th><th>進度</th><th>狀態</th><th></th></tr></thead><tbody id="dtab"></tbody></table></div>
+<p class="small mut" id="dempty">還沒有受測資料。到「受測」開始第一位。</p>
+</div>
+<div class="card" style="margin-top:16px">
+<h2 style="font-size:22px;margin-bottom:6px">匯入多筆結果</h2>
+<p class="small mut" style="margin-top:0">可一次選多個檔案：每位受測者「下載本次結果」的 CSV、這裡「下載 CSV」的總表，或 JSON 都可以。同一代號會合併成一位。從 Google 試算表「檔案 → 下載 → 逗號分隔值（.csv）」下載的檔案也可以直接匯入。</p>
+<label class="drop" id="drop"><input type="file" id="files" multiple accept=".csv,.json,.txt,text/csv,application/json"><b>選擇檔案</b><span class="mut">或把檔案拖到這裡</span></label>
+<label class="chk"><input type="checkbox" id="impDb"> 同時存進資料庫（不勾則只加入本次分析）</label>
+<details><summary class="mut" style="min-height:44px;display:flex;align-items:center;cursor:pointer">或直接貼上 CSV 內容</summary><textarea id="imp" placeholder="代號,年齡層,燈號,是否重複,詞彙,分數,性別,設計背景"></textarea><div class="row" style="margin-top:10px"><button type="button" id="impB">加入</button></div></details>
+<div class="row" style="margin-top:10px"><span class="small mut" id="impMsg" role="status"></span><button type="button" id="impClear" hidden>清除已匯入（未存資料庫的）</button></div>
+</div>
+</div>
+</div></section>
+
+<!-- ===== ANALYSIS ===== -->
+<style>
+.fd td{vertical-align:top;padding:14px 10px}.fd td:first-child{white-space:nowrap;font-weight:700}.fd .w{display:block;font-size:18px;font-weight:700;margin-bottom:4px}.fd .neg .w{color:var(--neg)}.fd .pos .w{color:var(--pos)}.fd .it{display:block;line-height:1.7}.fd .d{font-family:"JetBrains Mono",monospace;font-size:14px;color:var(--mut)}
+.find li{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.find li b{font-size:18px}
+.sec{margin-top:28px}.sec h2{font-size:26px;font-weight:900;margin-bottom:6px}.sec>p{margin:0 0 14px;color:var(--mut)}
+.hm td,.hm th{text-align:center;border:1px solid var(--line);font-size:14px;padding:8px 6px}
+.hm td:first-child,.hm th:first-child{text-align:left;white-space:nowrap}
+.hm td small{display:block;font-size:12px;opacity:.8}
+.mults{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.mult{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+.mult h3{font-size:15px;font-weight:700}.mult p{margin:2px 0 6px;font-size:13px;color:var(--mut)}
+.mult svg{width:100%;height:auto;display:block}
+.print{position:fixed;left:-12000px;top:0;width:1000px;padding:8px;color-scheme:light;--bg:#f1f3f5;--panel:#ffffff;--ink:#14181b;--mut:#5b656d;--line:#d2d8dd;--pos:#c25a1c;background:#fff;color:#14181b}
+.print .pp{padding:12px 0}.print .card{border-color:#d2d8dd}
+#demoBanner{display:none;background:var(--acc);color:#fff;border-radius:12px;padding:10px 16px;margin-bottom:16px;font-weight:700}
+#demoBanner.on{display:block}
+.legend{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mut);margin-top:8px}
+.legend i{display:inline-block;width:80px;height:10px;border-radius:5px;background:linear-gradient(90deg,#2f63b0,#f2f2f2,#c25a1c)}
+</style>
+<section class="view" id="v-analysis"><div class="wrap">
+<div id="demoBanner">目前顯示的是模擬資料，僅供示範分析畫面，不是真實受測結果。</div>
+<div class="row" style="margin-bottom:16px">
+<label class="chk"><input type="checkbox" id="aPart"> 包含未完成的受測</label>
+<label for="fSex" class="small mut">性別</label><select id="fSex"><option value="">全部</option><option>男</option><option>女</option><option>其他</option><option>不願透露</option></select>
+<label for="fDes" class="small mut">設計背景</label><select id="fDes"><option value="">全部</option><option>有</option><option>無</option></select>
+<button type="button" id="demoB">載入模擬資料（示範）</button><button type="button" class="pri" id="aPdf" hidden>匯出 PDF 報告</button><button type="button" id="aExp" hidden>匯出 CSV</button><span class="small mut" id="aExpMsg" role="status"></span>
+</div>
+<div class="kpis" id="akpi"></div>
+<div id="aEmpty" class="card"><h2 style="font-size:24px;margin-bottom:8px">還沒有可分析的資料</h2><p class="mut" style="margin:0">完成至少一位受測後，這裡會自動算出 15 個特徵與 5 組感性詞彙的對應關係。想先看畫面，可按「載入模擬資料」。</p></div>
+<div id="aBody" hidden>
+<div class="card"><h2 style="font-size:28px;font-weight:900;margin-bottom:4px">正向與負向感受，各由哪些特徵造成</h2>
+<p class="mut" style="margin:0 0 10px">每組詞彙分兩邊整理：哪些特徵取值最能把感受推向左側詞（負向），哪些最能推向右側詞（正向）。依該取值的平均分數與整體平均的差距排序，各列前兩名；只用 L18 18 顆燈計算。</p>
+<div class="scroll"><table class="stack fd"><thead><tr><th>詞彙組</th><th>偏向負向（左側詞）</th><th>偏向正向（右側詞）</th></tr></thead><tbody id="finds"></tbody></table></div></div>
+
+<div class="sec"><h2>對應關係總表：8 個實驗要素 × 5 組詞彙</h2>
+<p>格內為貢獻度（該要素造成的差異占總差異的比例），小字為讓「右側詞」最強的取值。顏色越深影響越大。只用直交表 18 顆燈計算。</p>
+<div class="card scroll"><table class="hm" id="tContrib"></table></div></div>
+
+<div class="sec"><h2>15 個特徵與詞彙的相關係數</h2>
+<p>以每顆燈的平均分數計算 Pearson r（22 顆燈）。橘色 = 數值越大越偏向右側詞，藍色 = 越偏向左側詞（疏離的、緊張的、停滯的、雜亂的、模糊的）。色相為類別變數，改列最佳顏色；飽和度與峰值亮度在本實驗固定。</p>
+<div class="card scroll"><table class="hm" id="tCorr"></table><div class="legend">r −1 <i></i> +1</div></div></div>
+
+<div class="sec"><h2>主效果圖</h2>
+<p>每個要素各取值的平均分數（1–7，越高越偏向右側詞：親近的、放鬆的、流動的、秩序的、清晰的）。</p>
+<div class="row" style="margin-bottom:12px"><label for="wSel">詞彙</label><select id="wSel"></select></div>
+<div class="mults" id="mults"></div></div>
+
+<div class="sec"><h2>保留卡驗證</h2>
+<p>用 18 顆燈建立的加法模型，預測沒參與建模的 4 顆保留卡，和實際平均分數比較。</p>
+<div class="card scroll"><table class="hm" id="tHold"></table><p class="small mut" id="holdMsg" style="margin:10px 0 0"></p></div></div>
+
+<div class="sec"><h2>每顆燈的平均分數</h2>
+<p>括號內為評分人數。</p>
+<div class="card scroll"><table class="hm" id="tMeans"></table></div></div>
+</div>
+</div></section>
+</main>
+<div id="csvBox" hidden role="dialog" aria-modal="true" aria-labelledby="cbT"><div class="card">
+<h2 id="cbT" style="font-size:22px;margin-bottom:6px">這個畫面無法直接下載</h2>
+<p class="small mut" style="margin-top:0">請按「複製內容」，貼到記事本或 Excel，另存為 <b id="cbName" class="mono"></b>。</p>
+<textarea id="cbText" readonly></textarea>
+<div class="row" style="margin-top:12px"><button type="button" class="pri" id="cbCopy">複製內容</button><button type="button" id="cbClose">關閉</button><span class="small mut" id="cbMsg" role="status"></span></div>
+</div></div>
+<style>#csvBox{position:fixed;inset:0;background:rgba(8,9,10,.55);display:grid;place-items:center;padding:16px;z-index:10}#csvBox[hidden]{display:none}#csvBox .card{width:min(720px,100%)}#csvBox textarea{min-height:220px}</style>
+
+<script>
+	{
+	/* ===== Google 試算表設定 =====
+	把 Apps Script 部署成「網頁應用程式」後得到的網址，貼在下面的引號裡（以 https://script.google.com/ 開頭）。
+	留空時不會上傳，作答只會暫存在這台裝置，完成後可下載 CSV。 */
+	const SHEET_URL="https://script.google.com/macros/s/AKfycbwovO8veYDXAO9ZxVWq9L-TLRIeKGXABos5tLtGcFlFKdSzqHgFt-SV52oix4vO14yg7A/exec";
+	const LIGHTS=[{"id":"C01","col":"紅","H":0,"S":100,"alpha":0.25,"Ip":255,"Iv":0,"t1":0,"t2":100,"t3":0,"t4":100,"n":1,"gap":0,"codes":[1,1,1,1,1,1,1,1]},{"id":"C02","col":"紅","H":0,"S":100,"alpha":1.0,"Ip":255,"Iv":0,"t1":1000,"t2":1000,"t3":300,"t4":300,"n":1,"gap":0,"codes":[2,1,1,3,3,2,2,1]},{"id":"C03","col":"紅","H":0,"S":100,"alpha":1.0,"Ip":255,"Iv":51,"t1":0,"t2":100,"t3":1000,"t4":1000,"n":2,"gap":1000,"codes":[2,1,2,1,1,3,3,2]},{"id":"C04","col":"紅","H":0,"S":100,"alpha":0.25,"Ip":255,"Iv":51,"t1":300,"t2":300,"t3":300,"t4":300,"n":2,"gap":1000,"codes":[1,1,2,2,2,2,2,2]},{"id":"C05","col":"紅","H":0,"S":100,"alpha":1.0,"Ip":255,"Iv":102,"t1":300,"t2":300,"t3":0,"t4":100,"n":3,"gap":1000,"codes":[2,1,3,2,2,1,1,3]},{"id":"C06","col":"紅","H":0,"S":100,"alpha":0.25,"Ip":255,"Iv":102,"t1":1000,"t2":1000,"t3":1000,"t4":1000,"n":3,"gap":1000,"codes":[1,1,3,3,3,3,3,3]},{"id":"C07","col":"綠","H":120,"S":100,"alpha":0.25,"Ip":255,"Iv":0,"t1":0,"t2":300,"t3":300,"t4":1000,"n":3,"gap":1000,"codes":[1,2,1,1,2,2,3,3]},{"id":"C08","col":"綠","H":120,"S":100,"alpha":1.0,"Ip":255,"Iv":0,"t1":300,"t2":1000,"t3":0,"t4":1000,"n":2,"gap":1000,"codes":[2,2,1,2,3,1,3,2]},{"id":"C09","col":"綠","H":120,"S":100,"alpha":0.25,"Ip":255,"Iv":51,"t1":300,"t2":1000,"t3":1000,"t4":100,"n":1,"gap":0,"codes":[1,2,2,2,3,3,1,1]},{"id":"C10","col":"綠","H":120,"S":100,"alpha":1.0,"Ip":255,"Iv":51,"t1":1000,"t2":100,"t3":300,"t4":100,"n":3,"gap":1000,"codes":[2,2,2,3,1,2,1,3]},{"id":"C11","col":"綠","H":120,"S":100,"alpha":1.0,"Ip":255,"Iv":102,"t1":0,"t2":300,"t3":1000,"t4":300,"n":1,"gap":0,"codes":[2,2,3,1,2,3,2,1]},{"id":"C12","col":"綠","H":120,"S":100,"alpha":0.25,"Ip":255,"Iv":102,"t1":1000,"t2":100,"t3":0,"t4":300,"n":2,"gap":1000,"codes":[1,2,3,3,1,1,2,2]},{"id":"C13","col":"藍","H":240,"S":100,"alpha":0.25,"Ip":255,"Iv":0,"t1":300,"t2":100,"t3":1000,"t4":300,"n":3,"gap":1000,"codes":[1,3,1,2,1,3,2,3]},{"id":"C14","col":"藍","H":240,"S":100,"alpha":1.0,"Ip":255,"Iv":0,"t1":1000,"t2":300,"t3":1000,"t4":100,"n":2,"gap":1000,"codes":[2,3,1,3,2,3,1,2]},{"id":"C15","col":"藍","H":240,"S":100,"alpha":1.0,"Ip":255,"Iv":51,"t1":0,"t2":1000,"t3":0,"t4":300,"n":3,"gap":1000,"codes":[2,3,2,1,3,1,2,3]},{"id":"C16","col":"藍","H":240,"S":100,"alpha":0.25,"Ip":255,"Iv":51,"t1":1000,"t2":300,"t3":0,"t4":1000,"n":1,"gap":0,"codes":[1,3,2,3,2,1,3,1]},{"id":"C17","col":"藍","H":240,"S":100,"alpha":0.25,"Ip":255,"Iv":102,"t1":0,"t2":1000,"t3":300,"t4":100,"n":2,"gap":1000,"codes":[1,3,3,1,3,2,1,2]},{"id":"C18","col":"藍","H":240,"S":100,"alpha":1.0,"Ip":255,"Iv":102,"t1":300,"t2":100,"t3":300,"t4":1000,"n":1,"gap":0,"codes":[2,3,3,2,1,2,3,1]},{"id":"H01","col":"紅","H":0,"S":100,"alpha":1.0,"Ip":255,"Iv":51,"t1":0,"t2":300,"t3":300,"t4":100,"n":2,"gap":1000,"codes":[2,1,2,1,2,2,1,2],"h":1},{"id":"H02","col":"綠","H":120,"S":100,"alpha":0.25,"Ip":255,"Iv":0,"t1":0,"t2":100,"t3":300,"t4":1000,"n":2,"gap":1000,"codes":[1,2,1,1,1,2,3,2],"h":1},{"id":"H03","col":"藍","H":240,"S":100,"alpha":0.25,"Ip":255,"Iv":102,"t1":1000,"t2":1000,"t3":1000,"t4":300,"n":3,"gap":1000,"codes":[1,3,3,3,3,3,2,3],"h":1},{"id":"H04","col":"紅","H":0,"S":100,"alpha":0.25,"Ip":255,"Iv":0,"t1":1000,"t2":100,"t3":0,"t4":1000,"n":3,"gap":1000,"codes":[1,1,1,3,1,1,3,3],"h":1}];
+	const WORDS=[["親近的","","疏離的",""],["放鬆的","","緊張的",""],["流動的","","停滯的",""],["秩序的","","雜亂的",""],["清晰的","","模糊的",""]];const WV=2;const cur2=s=>s&&s.wv===WV;
+const FACT=[["燈徑",["小 0.25°","大 1.0°"]],["色相",["紅","綠","藍"]],["谷值亮度",["0","51","102"]],["谷到峰（變亮）",["0","0.3 s","1.0 s"]],["峰值時間（亮著）",["0.1 s","0.3 s","1.0 s"]],["峰到谷（變暗）",["0","0.3 s","1.0 s"]],["谷值時間（暗著）",["0.1 s","0.3 s","1.0 s"]],["重複型態",["單一","雙閃","三閃"]]];
+const T=c=>c.t1+c.t2+c.t3+c.t4, G=c=>c.n*T(c)+c.gap;
+const FEAT=[["① 色相",null,"hue"],["② 飽和度",null,"fixed"],["③ 燈徑",c=>c.alpha],["④ 峰值亮度",null,"fixed"],["⑤ 谷值亮度",c=>c.Iv],["⑥ 谷到峰",c=>c.t1],["⑦ 峰值時間",c=>c.t2],["⑧ 峰到谷",c=>c.t3],["⑨ 谷值時間",c=>c.t4],["⑩ 每組次數",c=>c.n],["⑪ 組間停頓",c=>c.gap],["⑫ 週期",c=>T(c)],["⑬ 一組時長",c=>G(c)],["⑭ 亮燈占比",c=>c.t2/T(c)],["⑮ 調變深度",c=>(c.Ip-c.Iv)/c.Ip]];
+const BY=Object.fromEntries(LIGHTS.map(c=>[c.id,c]));
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+const LS="lampSurvey_v1";
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||"null")}catch(e){return null}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+/* ---------- Google 試算表上傳（每顆燈評完就送出；失敗會暫存，之後自動重送） ---------- */
+const OB="lampSurvey_outbox_v1";let outbox=lsGet(OB)||[],flushing=false;
+const SHEET_ON=/^https:\/\/script\.google(usercontent)?\.com\//.test(SHEET_URL);
+function rowsFor(s,id,rep){const a=(rep?s.reps:s.ratings)[id];if(!a)return[];return a.map((v,i)=>v==null?null:[s.pid,s.age||"",id,rep?1:0,WORDS[i][2]+"/"+WORDS[i][0],v,s.sex||"",s.des||""]).filter(Boolean);}
+function sheetState(ok,msg){const el=$("dbstate");if(el&&!db){el.className=ok?"ok":"bad";el.querySelector("span").textContent=msg;}}
+async function flush(){if(!SHEET_ON||flushing||!outbox.length)return;flushing=true;
+ while(outbox.length){try{const r=await fetch(SHEET_URL,{method:"POST",body:JSON.stringify({rows:outbox[0]})});const t=r.ok?await r.text():"";if(!/^ok/.test(t))throw new Error("bad");
+   outbox.shift();lsSet(OB,outbox);sheetState(true,"已送到 Google 試算表");}
+  catch(e){sheetState(false,`試算表暫時連不上，已暫存 ${outbox.length} 筆，稍後自動重送`);break;}}
+ flushing=false;if($("saveMsg")&&!db)$("saveMsg").textContent=outbox.length?"等待上傳…":"已送到試算表";}
+function queue(rows){if(!SHEET_ON||!rows.length)return;outbox.push(rows);lsSet(OB,outbox);flush();}
+setInterval(flush,15000);addEventListener("online",flush);
+
+/* ---------- lamp rendering (same model as the L18 bench) ---------- */
+function at(c,t){const g=G(c),P=T(c);if(g<=0)return c.Iv;t=((t%g)+g)%g;if(t>=c.n*P)return c.Iv;let x=t%P;
+ if(x<c.t1)return c.Iv+(c.Ip-c.Iv)*(x/c.t1);x-=c.t1;if(x<c.t2)return c.Ip;x-=c.t2;
+ if(x<c.t3)return c.Ip-(c.Ip-c.Iv)*(x/c.t3);return c.Iv;}
+function hsv(h,s){h=((h%360)+360)%360/60;const x=1-Math.abs(h%2-1);const c=h<1?[1,x,0]:h<2?[x,1,0]:h<3?[0,1,x]:h<4?[0,x,1]:h<5?[x,0,1]:[1,0,x];return c.map(v=>1-s+s*v);}
+const rgbOf=(c,I)=>hsv(c.H,c.S/100).map(x=>Math.round(255*x*Math.max(0,Math.min(1,I/255))));
+function paint(el,c,I,base){const rgb=rgbOf(c,I),v=I/255,d=Math.round(base*c.alpha/0.51);
+ el.style.width=el.style.height=d+"px";el.style.background="rgb("+rgb.join(",")+")";
+ el.style.boxShadow=v>0.02?"0 0 "+Math.round(d*0.6*v+3)+"px "+Math.round(d*0.12*v)+"px rgba("+rgb.join(",")+","+(0.5*v).toFixed(2)+")":"none";}
+
+/* ---------- state ---------- */
+let db=null,downloads=null,sessions=[],imported=[],demo=[],S=null,tStart=0,saving=false,pending=false;
+const minPlay=c=>Math.max(2*G(c),(S?S.minSec:10)*1000);
+
+/* ---------- routing ---------- */
+const VIEWS=["survey","data","analysis"];
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):"survey";
+ VIEWS.forEach(x=>$("v-"+x).classList.toggle("on",x===v));
+ document.querySelectorAll("nav a").forEach(a=>{if(a.dataset.v===v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});
+ if(v==="data")renderData();if(v==="analysis")renderAnalysis();}
+addEventListener("hashchange",route);
+
+/* ---------- survey ---------- */
+$("scales").innerHTML=WORDS.map((w,i)=>`<div class="sd" role="radiogroup" aria-label="${w[2]} 到 ${w[0]}"><div class="l">${w[2]}</div><div class="pts">${[1,2,3,4,5,6,7].map(s=>`<label class="d${Math.abs(s-4)}" title="${["非常","相當","稍微","兩者皆非","稍微","相當","非常"][s-1]}${s<4?w[2]:s>4?w[0]:""}"><input type="radio" name="w${i}" value="${s}" aria-label="${s}"></label>`).join("")}</div><div class="r">${w[0]}</div></div>`).join("");
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function buildOrder(hold,rep){const ids=shuffle(LIGHTS.filter(c=>hold||!c.h).map(c=>c.id));const seq=ids.map(id=>({id,rep:false}));
+ if(rep){shuffle(ids.slice()).slice(0,2).forEach(id=>{const first=seq.findIndex(s=>s.id===id);const lo=Math.max(first+4,Math.floor(seq.length/2));const pos=Math.min(lo+Math.floor(Math.random()*Math.max(1,seq.length-lo)),seq.length);seq.splice(pos,0,{id,rep:true});});}
+ return seq;}
+const unfinished=()=>{const s=lsGet(LS);return s&&!s.done&&Array.isArray(s.order)?s:null;};
+function showResume(){const s=unfinished();$("resumeBtn").hidden=!s;$("resumeMsg").textContent=s?`這台裝置有一份未完成的受測（${s.pid}，${Object.keys(s.ratings).length+Object.keys(s.reps||{}).length}/${s.order.length}）。`:"";}
+const ALPH="ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+function newPid(){let s="";const r=new Uint32Array(6);try{crypto.getRandomValues(r);}catch(e){for(let i=0;i<6;i++)r[i]=Math.random()*1e9;}for(let i=0;i<6;i++)s+=ALPH[r[i]%ALPH.length];return"P-"+s;}
+$("pid").value=newPid();$("newId").onclick=()=>{$("pid").value=newPid();};
+$("startf").addEventListener("submit",e=>{e.preventDefault();const pid=$("pid").value.trim();if(!pid)return;
+ const now=new Date();S={v:1,wv:WV,id:"s"+now.getTime().toString(36)+Math.random().toString(36).slice(2,7),pid,age:$("age").value,sex:$("sex").value,des:$("des").value,minSec:0,order:buildOrder(true,true),idx:0,ratings:{},reps:{},started:now.getTime(),updated:now.getTime(),done:false};
+ lsSet(LS,S);$("intro").style.display="none";$("howto").classList.add("on");scrollTo(0,0);});
+$("backB").onclick=()=>{$("howto").classList.remove("on");$("intro").style.display="";};
+$("goB").onclick=()=>{if(!S)return;lsSet(LS,S);save();startRun();};
+$("resumeBtn").onclick=()=>{S=unfinished();if(S)startRun();};
+function startRun(){$("intro").style.display="none";$("howto").classList.remove("on");$("done").classList.remove("on");$("run").classList.add("on");showItem();}
+function cur(){return S.order[S.idx];}
+function showItem(){const it=cur(),c=BY[it.id];tStart=performance.now();
+ $("prog").textContent=`第 ${S.idx+1} / ${S.order.length} 顆`;
+ const prev=(it.rep?S.reps:S.ratings)[it.id];
+ WORDS.forEach((w,i)=>{document.querySelectorAll(`input[name=w${i}]`).forEach(r=>r.checked=!!prev&&+r.value===prev[i]);});
+ $("prevB").disabled=S.idx===0;$("nextB").textContent=S.idx===S.order.length-1?"完成":"下一顆 →";check();
+ $("run").scrollIntoView({block:"start"});}
+function answers(){return WORDS.map((w,i)=>{const r=document.querySelector(`input[name=w${i}]:checked`);return r?+r.value:null;});}
+function played(){return true;}
+function check(){const pl=played();$("scaleset").disabled=!pl;$("nextB").disabled=!(answers().every(v=>v!==null)&&pl);}
+$("scales").addEventListener("change",check);
+function store(){const a=answers();if(a.some(v=>v===null))return;const it=cur(),m=it.rep?S.reps:S.ratings,old=JSON.stringify(m[it.id]||null);m[it.id]=a;S.updated=Date.now();if(JSON.stringify(a)!==old)queue(rowsFor(S,it.id,it.rep));}
+$("nextB").onclick=()=>{store();if(S.idx<S.order.length-1){S.idx++;lsSet(LS,S);save();showItem();}else{S.done=true;lsSet(LS,S);save();finish();}};
+$("prevB").onclick=()=>{store();if(S.idx>0){S.idx--;lsSet(LS,S);save();showItem();}};
+function finish(){$("run").classList.remove("on");$("done").classList.add("on");$("doneMsg").textContent=`受測者 ${S.pid} 已完成 ${S.order.length} 顆燈的評分。`;}
+$("againB").onclick=()=>{try{localStorage.removeItem(LS)}catch(e){}S=null;$("pid").value=newPid();$("sex").value="";$("des").value="";$("age").value="";$("done").classList.remove("on");$("intro").style.display="";showResume();};
+async function save(){if(!S)return;if(!db){$("saveMsg").textContent=SHEET_ON?(outbox.length?"等待上傳…":"已送到試算表"):"資料庫未連線，暫存在這台裝置";return;}
+ if(saving){pending=true;return;}saving=true;const snap=JSON.parse(JSON.stringify(S));
+ try{await db.doc("responses/"+snap.id).set(snap);$("saveMsg").textContent="已存檔";}catch(e){$("saveMsg").textContent="存檔失敗，已暫存在這台裝置";}
+ saving=false;if(pending){pending=false;save();}}
+function tick(now){if(S&&$("run").classList.contains("on")){const c=BY[cur().id],t=now-tStart;paint($("lamp"),c,at(c,t),0.24*Math.min($("stage").clientWidth,$("stage").clientHeight));}requestAnimationFrame(tick);}
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+requestAnimationFrame(tick);
+
+/* ---------- data ---------- */
+function allSessions(){return [...sessions,...imported,...demo].filter(cur2);}
+function nRated(s){return Object.keys(s.ratings||{}).length+Object.keys(s.reps||{}).length;}
+const fmtT=ms=>{const d=new Date(ms);return isNaN(d)?"—":`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;};
+const PW="1211";let unlocked=false;try{unlocked=sessionStorage.getItem("lampDataOk")==="1";}catch(e){}
+function gate(){$("lockf").hidden=unlocked;$("dataBody").hidden=!unlocked;}
+$("lockf").addEventListener("submit",e=>{e.preventDefault();if($("pw").value===PW){unlocked=true;try{sessionStorage.setItem("lampDataOk","1")}catch(err){}$("pw").value="";$("pwMsg").textContent="";gate();renderData();}else{$("pwMsg").textContent="密碼不正確";$("pw").select();}});
+function renderData(){gate();if(!unlocked){setTimeout(()=>$("pw").focus(),50);return;}const list=[...sessions,...imported].sort((a,b)=>(b.started||0)-(a.started||0));
+ const done=list.filter(s=>s.done).length;
+ $("dkpi").innerHTML=[[list.length,"位受測者"],[done,"位已完成"],[list.reduce((a,s)=>a+nRated(s),0),"筆燈號評分"]].map(([v,l])=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join("");
+ $("dempty").hidden=list.length>0;
+ $("dtab").innerHTML=list.map(s=>`<tr><td><b>${esc(s.pid)}</b>${s.imported?' <span class="pill">匯入</span>':""}</td><td>${esc(s.age||"—")}</td><td>${esc(s.sex||"—")}</td><td>${esc(s.des||"—")}</td><td class="num">${fmtT(s.started)}</td><td class="num">${nRated(s)} / ${(s.order||[]).length||nRated(s)}</td><td><span class="pill ${s.done?"ok":"part"}">${s.done?"完成":"未完成"}</span>${cur2(s)?"":` <span class="pill">舊版詞彙，不納入分析</span>`}</td><td>${s.imported?"":`<button type="button" data-del="${esc(s.id)}">刪除</button>`}</td></tr>`).join("");}
+$("dtab").addEventListener("click",async e=>{const id=e.target.closest("[data-del]")?.dataset.del;if(!id||!db)return;const b=e.target;
+ if(b.dataset.sure!=="1"){b.dataset.sure="1";b.textContent="確定刪除？";setTimeout(()=>{b.dataset.sure="";b.textContent="刪除"},3000);return;}
+ try{await db.doc("responses/"+id).delete();}catch(err){b.textContent="無權限刪除";}});
+const HEAD="代號,年齡層,燈號,是否重複,詞彙,分數,性別,設計背景";
+const cell=x=>/[",\n]/.test(String(x))?'"'+String(x).replace(/"/g,'""')+'"':String(x);
+function toCSV(list){const rows=[HEAD];
+ list.filter(cur2).forEach(s=>{[[s.ratings,0],[s.reps,1]].forEach(([m,r])=>Object.entries(m||{}).forEach(([id,a])=>a.forEach((v,i)=>{if(v!=null)rows.push([s.pid,s.age||"",id,r,WORDS[i][2]+"/"+WORDS[i][0],v,s.sex||"",s.des||""].map(cell).join(","));})));});
+ return rows.join("\n");}
+const stamp=()=>{const d=new Date();return`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}`;};
+const safeName=s=>String(s).replace(/[^\p{L}\p{N}_-]+/gu,"_").slice(0,40)||"x";
+async function giveFile(name,text,btn,msgEl){
+ if(!window.claude){try{const u=URL.createObjectURL(new Blob(["\ufeff"+text],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);msgEl.textContent=`已下載 ${name}`;return;}catch(e){}}
+ if(downloads){try{await downloads.save({filename:name,data:"\ufeff"+text});msgEl.textContent=`已下載 ${name}`;return;}catch(e){if(e&&/cancel|declin|abort/i.test(String(e.code||e.message||e))){msgEl.textContent="已取消下載";return;}}}
+ $("cbName").textContent=name;$("cbText").value=text;$("cbMsg").textContent="";$("csvBox").hidden=false;$("cbCopy").focus();}
+$("cbCopy").onclick=async()=>{try{await navigator.clipboard.writeText($("cbText").value);$("cbMsg").textContent="已複製";}catch(e){$("cbText").select();$("cbMsg").textContent="請按 Ctrl+C / ⌘C 複製";}};
+$("cbClose").onclick=()=>{$("csvBox").hidden=true;};
+addEventListener("keydown",e=>{if(e.key==="Escape")$("csvBox").hidden=true;});
+$("csvCopy").onclick=async()=>{try{await navigator.clipboard.writeText(toCSV([...sessions,...imported]));$("csvCopy").textContent="已複製";}catch(e){$("csvCopy").textContent="無法複製";}setTimeout(()=>$("csvCopy").textContent="複製 CSV",2000);};
+$("csvDl").onclick=()=>giveFile(`燈號問卷_全部_${stamp()}.csv`,toCSV([...sessions,...imported]),$("csvDl"),$("impMsg"));
+$("myDl").onclick=()=>{if(S)giveFile(`燈號問卷_${safeName(S.pid)}_${stamp()}.csv`,toCSV([S]),$("myDl"),$("myMsg"));};
+$("myCopy").onclick=async()=>{if(!S)return;try{await navigator.clipboard.writeText(toCSV([S]));$("myMsg").textContent="已複製本次結果";}catch(e){$("myMsg").textContent="無法複製";}};
+function splitCSV(line){const out=[];let cur="",q=false;for(let i=0;i<line.length;i++){const ch=line[i];
+ if(q){if(ch==='"'){if(line[i+1]==='"'){cur+='"';i++;}else q=false;}else cur+=ch;}
+ else if(ch==='"')q=true;else if(ch===","){out.push(cur);cur="";}else cur+=ch;}out.push(cur);return out.map(s=>s.trim());}
+function parseText(text){const tx=text.replace(/^﻿/,"").trim();let bad=0;
+ if(tx.startsWith("{")||tx.startsWith("[")){try{const j=JSON.parse(tx);const arr=(Array.isArray(j)?j:[j]).filter(s=>s&&typeof s==="object"&&s.ratings&&s.pid!=null);
+   return{list:arr.filter(s=>s.wv===WV).map(s=>({pid:String(s.pid),age:String(s.age||""),sex:String(s.sex||""),des:String(s.des||""),ratings:s.ratings||{},reps:s.reps||{}})),bad:0};}catch(e){return{list:[],bad:1};}}
+ const by={};for(const ln of tx.split(/\r?\n/)){if(!ln.trim())continue;const p=splitCSV(ln);if(p[0]==="代號")continue;
+  const wi=p.length>=6?WORDS.findIndex(w=>p[4].replace(/的/g,"")===(w[2]+"/"+w[0]).replace(/的/g,"")):-1;const v=+p[5];
+  if(p.length<6||!BY[p[2]]||wi<0||!(v>=1&&v<=7)){bad++;continue;}
+  const s=by[p[0]]??={pid:p[0],age:p[1],sex:p[6]||"",des:p[7]||"",ratings:{},reps:{}};const m=p[3]==="1"?s.reps:s.ratings;(m[p[2]]??=[null,null,null,null,null])[wi]=Math.round(v);}
+ return{list:Object.values(by),bad};}
+function mergeOne(into,s){Object.entries(s.ratings).forEach(([id,a])=>{const b=into.ratings[id]??=[null,null,null,null,null];a.forEach((v,i)=>{if(v!=null)b[i]=v;});});
+ Object.entries(s.reps).forEach(([id,a])=>{const b=into.reps[id]??=[null,null,null,null,null];a.forEach((v,i)=>{if(v!=null)b[i]=v;});});if(s.age&&!into.age)into.age=s.age;if(s.sex&&!into.sex)into.sex=s.sex;if(s.des&&!into.des)into.des=s.des;}
+async function importList(list,bad){if(!list.length){$("impMsg").textContent=`沒有讀到有效資料${bad?`（略過 ${bad} 行格式不符）`:""}。`;return;}
+ const by={};list.forEach(s=>{const k=s.pid;if(!by[k])by[k]={pid:k,age:"",sex:"",des:"",ratings:{},reps:{}};mergeOne(by[k],s);});
+ const merged=Object.values(by).map(s=>({...s,id:"imp-"+safeName(s.pid)+"-"+Array.from(s.pid).reduce((h,c)=>(h*31+c.codePointAt(0))>>>0,7).toString(36),wv:WV,order:Object.keys(s.ratings),done:true,started:Date.now(),updated:Date.now(),source:"import"}));
+ let n=merged.reduce((a,s)=>a+Object.keys(s.ratings).length+Object.keys(s.reps).length,0),saved=0;
+ if($("impDb").checked&&db){for(const s of merged){try{await db.doc("responses/"+s.id).set(s);saved++;}catch(e){}}}
+ const local=merged.filter((s,i)=>!($("impDb").checked&&db)||saved<merged.length).map(s=>({...s,imported:true}));
+ if(!($("impDb").checked&&db&&saved===merged.length)){const keys=new Set(local.map(s=>s.pid));imported=imported.filter(s=>!keys.has(s.pid)).concat(local);}
+ $("impMsg").textContent=`匯入 ${merged.length} 位受測者、${n} 顆燈的評分${saved?`，其中 ${saved} 位已存進資料庫`:"（只加入本次分析）"}${bad?`；略過 ${bad} 行格式不符`:""}。`;
+ $("impClear").hidden=!imported.length;renderData();}
+async function readFiles(fl){const files=[...fl];if(!files.length)return;let all=[],bad=0;
+ for(const f of files){try{const r=parseText(await f.text());all=all.concat(r.list);bad+=r.bad;}catch(e){bad++;}}
+ $("impMsg").textContent=`讀取 ${files.length} 個檔案…`;await importList(all,bad);$("files").value="";}
+$("files").addEventListener("change",e=>readFiles(e.target.files));
+const dz=$("drop");["dragenter","dragover"].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add("over");}));
+["dragleave","drop"].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove("over");}));
+dz.addEventListener("drop",e=>readFiles(e.dataTransfer.files));
+$("impB").onclick=()=>{const r=parseText($("imp").value);importList(r.list,r.bad);};
+$("impClear").onclick=()=>{imported=[];$("impClear").hidden=true;$("impMsg").textContent="已清除匯入資料。";renderData();};
+
+/* ---------- analysis ---------- */
+const mean=a=>{const b=a.filter(v=>v!=null&&!isNaN(v));return b.length?b.reduce((x,y)=>x+y,0)/b.length:null;};
+function pearson(x,y){const p=x.map((v,i)=>[v,y[i]]).filter(([a,b])=>a!=null&&b!=null);if(p.length<3)return null;
+ const mx=mean(p.map(q=>q[0])),my=mean(p.map(q=>q[1]));let sxy=0,sx=0,sy=0;p.forEach(([a,b])=>{sxy+=(a-mx)*(b-my);sx+=(a-mx)**2;sy+=(b-my)**2;});
+ return sx===0||sy===0?null:sxy/Math.sqrt(sx*sy);}
+function heat(r){if(r==null)return"";const a=Math.min(1,Math.abs(r));const c=r>0?[194,90,28]:[47,99,176];return`background:rgba(${c.join(",")},${(a*0.85).toFixed(2)});color:${a>0.5?"#fff":"inherit"}`;}
+function seq(p){return`background:rgba(120,130,140,${(Math.min(1,p/0.5)*0.9).toFixed(2)});color:${p>0.28?"#fff":"inherit"}`;}
+const f2=v=>v==null?"—":v.toFixed(2);
+function compute(){const fs=$("fSex").value,fd=$("fDes").value;const use=allSessions().filter(s=>(s.done||$("aPart").checked)&&(!fs||s.sex===fs)&&(!fd||s.des===fd));
+ const M={},N={};LIGHTS.forEach(c=>{M[c.id]=WORDS.map((_,w)=>mean(use.map(s=>s.ratings?.[c.id]?.[w])));N[c.id]=use.filter(s=>s.ratings?.[c.id]).length;});
+ const L18=LIGHTS.filter(c=>!c.h&&M[c.id].every(v=>v!=null));
+ const res=WORDS.map((_,w)=>{const mu=mean(L18.map(c=>M[c.id][w]));const ssT=L18.reduce((a,c)=>a+(M[c.id][w]-mu)**2,0);
+  const fx=FACT.map((f,k)=>{const lm=f[1].map((_,l)=>mean(L18.filter(c=>c.codes[k]===l+1).map(c=>M[c.id][w])));
+   const ss=f[1].reduce((a,_,l)=>a+(lm[l]==null?0:L18.filter(c=>c.codes[k]===l+1).length*(lm[l]-mu)**2),0);
+   const best=lm.indexOf(Math.max(...lm.map(v=>v??-9)));const worst=lm.indexOf(Math.min(...lm.map(v=>v??99)));return{lm,contrib:ssT>0?ss/ssT:0,best,worst,range:Math.max(...lm)-Math.min(...lm)};});
+  return{mu,fx};});
+ let rr=[];use.forEach(s=>Object.entries(s.reps||{}).forEach(([id,a])=>{const b=s.ratings?.[id];if(b)a.forEach((v,i)=>{if(v!=null&&b[i]!=null)rr.push([b[i],v]);});}));
+ return{use,M,N,L18,res,rel:pearson(rr.map(p=>p[0]),rr.map(p=>p[1])),nrep:rr.length};}
+let lastA=null;
+function drivers(r,dir){return r.fx.map((f,k)=>{const lv=dir>0?f.best:f.worst;return{k,lv,d:dir>0?f.lm[lv]-r.mu:r.mu-f.lm[lv]};}).sort((a,b)=>b.d-a.d).slice(0,2);}
+const predict=(A,c,w)=>{const r=A.res[w];return r.mu+r.fx.reduce((a,f,k)=>a+((f.lm[c.codes[k]-1]??r.mu)-r.mu),0);};
+const fullIds=A=>LIGHTS.filter(c=>A.M[c.id].every(v=>v!=null));
+function renderAnalysis(){$("demoBanner").classList.toggle("on",demo.length>0);$("demoB").textContent=demo.length?"移除模擬資料":"載入模擬資料（示範）";
+ const A=compute();const ok=A.L18.length===18;$("aEmpty").hidden=ok;$("aBody").hidden=!ok;
+ $("akpi").innerHTML=[[A.use.length,"位受測者納入"],[A.L18.length+" / 18","顆直交表燈有資料"],[A.rel==null?"—":A.rel.toFixed(2),`重複燈信度 r（${A.nrep} 對）`]].map(([v,l])=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join("");
+ lastA=ok?A:null;$("aExp").hidden=!ok;$("aPdf").hidden=!ok;
+ if(!ok)return;
+ // findings
+ $("finds").innerHTML=WORDS.map((w,i)=>{const cellH=(dir)=>{const ds=drivers(A.res[i],dir);return`<td class="${dir>0?"pos":"neg"}"><span class="w">${dir>0?w[0]:w[2]}</span>${ds.map((x,n)=>`<span class="it">${n+1}. ${FACT[x.k][0]}取 <b>${FACT[x.k][1][x.lv]}</b> <span class="d">${dir>0?"+":"−"}${x.d.toFixed(2)} 分</span></span>`).join("")}</td>`;};
+  return`<tr><td>${w[2]} ↔ ${w[0]}</td>${cellH(-1)}${cellH(1)}</tr>`;}).join("");
+ // contribution table
+ $("tContrib").innerHTML=`<tr><th>要素</th>${WORDS.map(w=>`<th>${w[2]} ↔ ${w[0]}</th>`).join("")}</tr>`+FACT.map((f,k)=>`<tr><td>${f[0]}</td>${A.res.map(r=>{const x=r.fx[k];return`<td style="${seq(x.contrib)}"><b class="num">${(x.contrib*100).toFixed(0)}%</b><small>${f[1][x.best]}</small></td>`;}).join("")}</tr>`).join("");
+ // correlation
+ const ids=LIGHTS.filter(c=>A.M[c.id].every(v=>v!=null));
+ $("tCorr").innerHTML=`<tr><th>特徵</th>${WORDS.map(w=>`<th>${w[2]} ↔ ${w[0]}</th>`).join("")}</tr>`+FEAT.map(([name,fn,kind])=>`<tr><td>${name}</td>${WORDS.map((_,w)=>{
+   if(kind==="fixed")return`<td class="mut">固定</td>`;
+   if(kind==="hue"){const x=A.res[w].fx[1];return`<td>${FACT[1][1][x.best]} 最高<small>差 ${x.range.toFixed(2)}</small></td>`;}
+   const r=pearson(ids.map(fn),ids.map(c=>A.M[c.id][w]));return`<td style="${heat(r)}" class="num">${f2(r)}</td>`;}).join("")}</tr>`).join("");
+ renderMults(A);
+ // holdout
+ const H=LIGHTS.filter(c=>c.h);let errs=[],ob=[],pr=[];
+ $("tHold").innerHTML=`<tr><th>保留卡</th>${WORDS.map(w=>`<th>${w[2]} ↔ ${w[0]}<small>實際 / 預測</small></th>`).join("")}</tr>`+H.map(c=>`<tr><td>${c.id}（${c.col}）</td>${WORDS.map((_,w)=>{const r=A.res[w];const p=r.mu+r.fx.reduce((a,f,k)=>a+((f.lm[c.codes[k]-1]??r.mu)-r.mu),0);const o=A.M[c.id][w];
+   if(o!=null){errs.push(Math.abs(o-p));ob.push(o);pr.push(p);}return`<td class="num">${f2(o)} / ${p.toFixed(2)}</td>`;}).join("")}</tr>`).join("");
+ $("holdMsg").textContent=errs.length?`平均絕對誤差 ${mean(errs).toFixed(2)} 分（1–7 分制），實際與預測的相關 r = ${f2(pearson(ob,pr))}。誤差越小、r 越接近 1，代表模型越可信。`:"保留卡尚無評分。";
+ // means
+ $("tMeans").innerHTML=`<tr><th>燈號</th>${WORDS.map(w=>`<th>${w[0]}</th>`).join("")}</tr>`+LIGHTS.map(c=>`<tr><td>${c.id} ${c.col}${c.h?" · 保留卡":""} <span class="mut small">(${A.N[c.id]})</span></td>${A.M[c.id].map(v=>`<td class="num" style="${heat(v==null?null:(v-4)/3)}">${f2(v)}</td>`).join("")}</tr>`).join("");}
+$("wSel").innerHTML=WORDS.map((w,i)=>`<option value="${i}">${w[2]} ↔ ${w[0]}</option>`).join("");
+$("wSel").onchange=()=>renderAnalysis();
+function renderMults(A){$("mults").innerHTML=multsHTML(A,+$("wSel").value||0);}
+function multsHTML(A,w){const r=A.res[w];const all=r.fx.flatMap(f=>f.lm).filter(v=>v!=null);const lo=Math.min(...all)-0.2,hi=Math.max(...all)+0.2;
+ const order=r.fx.map((f,k)=>k).sort((a,b)=>r.fx[b].contrib-r.fx[a].contrib);
+ return order.map(k=>{const f=r.fx[k],lv=FACT[k][1],W=220,H=130,px=i=>30+i*(W-60)/(lv.length-1),py=v=>12+(hi-v)/(hi-lo||1)*(H-46);
+  const pts=f.lm.map((v,i)=>[px(i),py(v)]);
+  return`<div class="mult"><h3>${FACT[k][0]}</h3><p>貢獻 ${(f.contrib*100).toFixed(0)}% · 差 ${f.range.toFixed(2)}</p><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${FACT[k][0]}各取值平均分數"><line x1="20" x2="${W-20}" y1="${py(r.mu)}" y2="${py(r.mu)}" stroke="currentColor" stroke-opacity=".25" stroke-dasharray="4 4"/><polyline points="${pts.map(p=>p.join(",")).join(" ")}" fill="none" stroke="var(--pos)" stroke-width="2.5"/>${pts.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="5" fill="var(--pos)"/><text x="${p[0]}" y="${p[1]-10}" text-anchor="middle" font-size="12" fill="currentColor">${f.lm[i].toFixed(2)}</text><text x="${p[0]}" y="${H-8}" text-anchor="middle" font-size="12" fill="currentColor" opacity=".7">${lv[i]}</text>`).join("")}</svg></div>`;}).join("");}
+$("aPart").onchange=renderAnalysis;$("fSex").onchange=renderAnalysis;$("fDes").onchange=renderAnalysis;
+function analysisCSV(A){const L=[],W=WORDS.map(w=>w[2]+"→"+w[0]+"（分數高="+w[0]+"）"),row=a=>L.push(a.map(cell).join(","));
+ row(["燈號感性問卷 分析結果",`受測者 ${A.use.length} 位`,"性別："+($("fSex").value||"全部"),"設計背景："+($("fDes").value||"全部"),demo.length?"含模擬資料":"",new Date().toLocaleString()]);L.push("");
+ row(["一、正向與負向感受的主要特徵（與整體平均的差距，分）"]);row(["詞彙組","方向","感受","第1特徵","取值","差距","第2特徵","取值","差距"]);
+ WORDS.forEach((w,i)=>[-1,1].forEach(dir=>{const ds=drivers(A.res[i],dir);row([w[2]+"↔"+w[0],dir>0?"正向":"負向",dir>0?w[0]:w[2],...ds.flatMap(x=>[FACT[x.k][0],FACT[x.k][1][x.lv],(dir>0?"+":"-")+x.d.toFixed(2)])]);}));L.push("");
+ row(["二、貢獻度（%，L18 18 顆燈）"]);row(["要素",...W]);FACT.forEach((f,k)=>row([f[0],...A.res.map(r=>(r.fx[k].contrib*100).toFixed(1))]));L.push("");
+ row(["三、使右側詞最強的取值"]);row(["要素",...W]);FACT.forEach((f,k)=>row([f[0],...A.res.map(r=>f[1][r.fx[k].best])]));L.push("");
+ const ids=fullIds(A);row(["四、15 特徵相關係數 r（"+ids.length+" 顆燈）"]);row(["特徵",...W]);
+ FEAT.forEach(([n,fn,kind])=>row([n,...WORDS.map((_,w)=>kind==="fixed"?"固定":kind==="hue"?"類別："+FACT[1][1][A.res[w].fx[1].best]+"最高":f2(pearson(ids.map(fn),ids.map(c=>A.M[c.id][w]))))]));L.push("");
+ row(["五、主效果（各取值平均分數）"]);row(["要素","取值",...W]);FACT.forEach((f,k)=>f[1].forEach((lv,l)=>row([f[0],lv,...A.res.map(r=>f2(r.fx[k].lm[l]))])));L.push("");
+ row(["六、保留卡驗證（實際 / 預測）"]);row(["燈號",...W.flatMap(w=>[w+" 實際",w+" 預測"])]);LIGHTS.filter(c=>c.h).forEach(c=>row([c.id,...WORDS.flatMap((_,w)=>[f2(A.M[c.id][w]),predict(A,c,w).toFixed(2)])]));L.push("");
+ row(["七、每顆燈平均分數"]);row(["燈號","顏色","評分人數",...W]);LIGHTS.forEach(c=>row([c.id+(c.h?"（保留卡）":""),c.col,A.N[c.id],...A.M[c.id].map(f2)]));
+ return L.join("\n");}
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement("script");s.src=src;s.onload=res;s.onerror=()=>rej(new Error("load"));document.head.appendChild(s);});}
+async function exportPDF(){if(!lastA)return;const A=lastA,msg=$("aExpMsg"),btn=$("aPdf");btn.disabled=true;msg.textContent="產生 PDF 中…";
+ let box=null;
+ try{
+  if(!window.html2canvas)await loadScript("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
+  if(!window.jspdf)await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+  box=document.createElement("div");box.className="print";
+  const d=new Date(),ds=`${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+  const parts=[`<div><h1 style="font-size:30px;font-weight:900;margin:0 0 6px">燈號感性問卷　分析報告</h1><p class="mut" style="margin:0">${ds} · 受測者 ${A.use.length} 位${$("fSex").value?"（性別："+esc($("fSex").value)+"）":""}${$("fDes").value?"（設計背景："+esc($("fDes").value)+"）":""} · 語彙：${WORDS.map(w=>w[2]+"↔"+w[0]).join("、")}</p>${demo.length?'<p style="background:#e8251a;color:#fff;padding:8px 12px;border-radius:8px;font-weight:700">本報告含模擬資料，僅供示範，不是真實受測結果。</p>':""}<div class="kpis" style="margin-top:14px">${$("akpi").innerHTML}</div></div>`,
+   $("aBody").children[0].outerHTML];
+  [...$("aBody").querySelectorAll(".sec")].forEach(sec=>{
+   if(sec.querySelector("#mults")){WORDS.forEach((w,i)=>parts.push(`<div class="sec"><h2>主效果圖：${w[2]} ↔ ${w[0]}</h2><p>每個要素各取值的平均分數（1–7，越高越偏向「${w[0]}」）。</p><div class="mults">${multsHTML(A,i)}</div></div>`));}
+   else parts.push(sec.outerHTML);});
+  box.innerHTML=parts.map(h=>`<div class="pp">${h.replace(/var\(--pos\)/g,"#c25a1c").replace(/currentColor/g,"#14181b")}</div>`).join("");
+  box.querySelectorAll("[id]").forEach(el=>el.removeAttribute("id"));
+  document.body.appendChild(box);if(document.fonts&&document.fonts.ready)await document.fonts.ready;
+  const pdf=new window.jspdf.jsPDF({unit:"mm",format:"a4"}),PW=210,PH=297,M=12,CW=PW-2*M;let y=M,first=true;
+  for(const el of box.children){const cv=await window.html2canvas(el,{scale:2,backgroundColor:"#ffffff",useCORS:true});
+   const pxPerMm=cv.width/CW,maxPx=Math.floor((PH-2*M)*pxPerMm);
+   for(let off=0;off<cv.height;off+=maxPx){const hPx=Math.min(maxPx,cv.height-off),hMm=hPx/pxPerMm;
+    if(!first&&y+hMm>PH-M){pdf.addPage();y=M;}first=false;
+    const c=document.createElement("canvas");c.width=cv.width;c.height=hPx;c.getContext("2d").drawImage(cv,0,off,cv.width,hPx,0,0,cv.width,hPx);
+    pdf.addImage(c.toDataURL("image/jpeg",0.9),"JPEG",M,y,CW,hMm);y+=hMm+5;}}
+  const n=pdf.getNumberOfPages();for(let i=1;i<=n;i++){pdf.setPage(i);pdf.setFontSize(9);pdf.setTextColor(120);pdf.text(`${i} / ${n}`,PW-M,PH-6,{align:"right"});}
+  const blob=pdf.output("blob"),name=`燈號問卷_分析報告_${stamp()}.pdf`;
+  if(!window.claude){const u=URL.createObjectURL(blob);const a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);msg.textContent=`已下載 ${name}`;}
+  else if(!downloads){msg.textContent="這個畫面無法直接下載 PDF。請在 claude.ai 以擁有者或同組織帳號開啟此頁再匯出。";}
+  else{try{await downloads.save({filename:name,data:blob});msg.textContent=`已下載 ${name}`;}catch(e){msg.textContent=e&&e.code==="declined"?"已取消下載":"下載失敗，請再試一次";}}
+ }catch(e){msg.textContent="無法產生 PDF（需要網路載入產生工具）";}
+ finally{if(box)box.remove();btn.disabled=false;}}
+$("aPdf").onclick=exportPDF;
+$("aExp").onclick=()=>{if(lastA)giveFile(`燈號問卷_分析結果_${stamp()}.csv`,analysisCSV(lastA),$("aExp"),$("aExpMsg"));};
+$("demoB").onclick=()=>{if(demo.length){demo=[];renderAnalysis();return;}
+ let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;const gauss=()=>{let u=0;for(let i=0;i<6;i++)u+=rnd();return(u-3)*0.8;};
+ const eff=c=>{const sl=(c.t1+c.t3)/2000,ft=c.t2/1000,hue={紅:-0.6,綠:0.8,藍:0.1}[c.col];
+  return[hue+0.3*(c.Iv/51)+0.8*sl-0.3*(c.n-1)+0.4*(c.alpha>0.5),0.3*hue+1.1*sl+0.5*ft-0.6*(c.n-1)+0.2*(c.Iv/51),1.4*sl-0.4*(c.n-1)+0.3*(c.t4<500),-0.5*(c.Iv/51)-0.5*(c.n-1)+0.3*(c.alpha<0.5)+0.2*hue,0.7*(c.alpha>0.5)-0.6*(c.Iv/51)+0.5*ft-0.6*sl];};
+ for(let p=0;p<14;p++){const s={id:"demo"+p,wv:WV,sex:p%2?"女":"男",des:p%3?"無":"有",pid:"模擬"+(p+1),ratings:{},reps:{},done:true,started:0};const bias=gauss()*0.5;
+  LIGHTS.forEach(c=>{s.ratings[c.id]=eff(c).map(e=>Math.max(1,Math.min(7,Math.round(4+e+bias+gauss()))));});demo.push(s);}
+ renderAnalysis();};
+
+/* ---------- capabilities ---------- */
+const use=n=>(window.claude&&window.claude.use)?window.claude.use(n):Promise.resolve(null);
+function setDb(state,msg){$("dbstate").className=state;$("dbstate").querySelector("span").textContent=msg;}
+const noDb=()=>SHEET_ON?setDb("ok",outbox.length?`已暫存 ${outbox.length} 筆，等待上傳試算表`:"作答會送到 Google 試算表"):setDb("bad","資料庫未連線：資料只暫存在這台裝置");
+const dbTimer=setTimeout(()=>{if(!db)noDb();},10000);
+use("db").then(d=>{if(!d){clearTimeout(dbTimer);noDb();flush();return;}
+ db=d;db.collection("responses").onSnapshot(snap=>{clearTimeout(dbTimer);sessions=snap.docs.map(x=>x.data()).filter(s=>s&&s.id);setDb("ok",`資料庫已連線 · ${sessions.length} 份`);
+  const h=location.hash.slice(1);if(h==="data")renderData();if(h==="analysis")renderAnalysis();},
+  err=>{clearTimeout(dbTimer);setDb("ok","已連線：可存檔（此帳號無檢視權限）");});if(S)save();}).catch(()=>{noDb();});
+use("downloads").then(d=>{downloads=d;}).catch(()=>{});
+showResume();route();
+}
+</script>
+</body>
+</html>
